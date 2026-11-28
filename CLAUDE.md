@@ -100,6 +100,16 @@ Out of book: uniform random legal move, and `fallback=True` is recorded. This is
 occurs in train; else uniform over the prep tree's in-repertoire moves if it has any; else
 the learned policy. Never falls back to random. Evaluated as a third agent.
 
+**Engine guard (`chess_trainer.agents.guard`):** the agents imitate masters, so they miss
+refutations of amateur blunders. After a user move classified at or above
+`CHESS_TRAINER_GUARD` (default `mistake`; also `never`, `blunder`, `inaccuracy`, `always`),
+the agent proposes up to `CHESS_TRAINER_GUARD_TRIES` (3) moves, each sampled from its own
+distribution without the rejected ones (the first is its normal choice). Each is scored by
+`LiveAnalyser` against Stockfish's best and rejected if it loses more than
+`CHESS_TRAINER_GUARD_MAX_LOSS` (50) cp; if all are rejected, Stockfish's best is played. One
+best-move search plus one restricted search per candidate, early exit, cached. The move
+record's `guard` field logs the attempts.
+
 What the agent learns, in one sentence for the report: a mapping from board state to a
 distribution over GM-preferred moves that generalizes to positions never seen in training.
 

@@ -360,3 +360,30 @@ def test_openapi_schema_documents_every_route(client):
     assert {"MoveResponse", "GameState", "MoveRecord", "Event"} <= set(
         schema["components"]["schemas"]
     )
+
+
+class GuardAnalyser:
+    """After 4.Bxa6?? only the recaptures keep Black's advantage."""
+
+    def best(self, board):
+        return "b7a6", (300, None)
+
+    def score(self, board, move):
+        return {"b7a6": 300, "a8a6": 290}.get(move.uci(), 0), None
+
+
+def test_after_a_blunder_the_engine_guard_vets_the_reply_and_good_moves_skip_it():
+    from chess_trainer.agents.guard import EngineGuard
+
+    client = TestClient(create_app(make_service(guard=EngineGuard(GuardAnalyser()))))
+    game = new_game(client)
+    assert game["moves"][-1]["guard"] is None  # the agent's first move is not vetted
+    body = client.post(f"/games/{game['game_id']}/moves", json={"uci": "b5a6"}).json()
+    guard = body["agent_reply"]["guard"]
+    assert guard["source"] == "agent" and guard["move"] == body["agent_reply"]["uci"] == "a8a6"
+    assert guard["attempts"] == [{"uci": "a8a6", "san": "Rxa6", "cp_loss": 10, "accepted": True}]
+
+    game = new_game(client)
+    body = client.post(f"/games/{game['game_id']}/moves", json={"uci": "b5a4"}).json()
+    assert body["move"]["feedback"]["facts"]["classification"] == "good"
+    assert body["agent_reply"]["guard"] is None

@@ -147,6 +147,7 @@ the state comes back with the user to play. In watch mode nothing moves until
   "by": "user",
   "agent": null,
   "tier": null,
+  "guard": null,
   "fen": "r1bqkbnr/1ppp1ppp/p1n5/4p3/B3P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 1 4",
   "feedback": { "Feedback" },
   "similar_games": [ "Hit, ..." ]
@@ -155,7 +156,14 @@ the state comes back with the user to play. In watch mode nothing moves until
 
 - `by`: `setup` (root moves; `feedback` is null), `user` or `agent`.
 - `agent` and `tier` are set on agent moves. `tier` is set only for `hybrid` and says
-  which part answered: `book`, `repertoire` or `policy`.
+  which part answered: `book`, `repertoire` or `policy`. When the engine guard overrules
+  the agent, `tier` still names the part that proposed the rejected moves.
+- `guard`: null unless the engine guard vetted this agent move (by default only after a
+  user mistake or blunder). Otherwise
+  `{move, source, best_uci, best_san, max_cp_loss, attempts: [{uci, san, cp_loss, accepted}], ms}`:
+  the agent's candidates in the order tried, and `source` is `agent` if one was within
+  `max_cp_loss` of Stockfish's best, or `stockfish` if all were rejected and Stockfish's
+  best move was played.
 - `similar_games`: up to 3 games from similar positions. These are never exact matches and
   are for browsing only; they are not cited in feedback.
 

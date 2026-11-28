@@ -21,6 +21,14 @@ STOCKFISH_PATH = Path(
 ENGINE_DEPTH = 14
 ENGINE_WORKERS = max(1, (os.cpu_count() or 4) - 4)  # one single-threaded engine each
 
+# Engine guard on the agent's moves (chess_trainer.agents.guard). When it fires, the agent
+# proposes up to GUARD_TRIES moves; each is rejected if it loses more than GUARD_MAX_CP_LOSS
+# centipawns against Stockfish's best, and Stockfish's best is played if all are rejected.
+# GUARD_TRIGGER: never | blunder | mistake | inaccuracy | always (after which user moves).
+GUARD_TRIGGER = os.environ.get("CHESS_TRAINER_GUARD", "mistake")
+GUARD_TRIES = int(os.environ.get("CHESS_TRAINER_GUARD_TRIES", "3"))
+GUARD_MAX_CP_LOSS = int(os.environ.get("CHESS_TRAINER_GUARD_MAX_LOSS", "50"))
+
 MAX_PLY = 40  # opening phase ends at move 20
 ROOT_WINDOW = 12  # a game must reach its opening's root position within this many plies
 SEED = 0

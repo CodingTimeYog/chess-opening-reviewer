@@ -1217,6 +1217,90 @@
         ],
         "title": "GameState"
       },
+      "GuardAttempt": {
+        "properties": {
+          "uci": {
+            "type": "string",
+            "title": "Uci"
+          },
+          "san": {
+            "type": "string",
+            "title": "San"
+          },
+          "cp_loss": {
+            "type": "integer",
+            "title": "Cp Loss",
+            "description": "Centipawns lost against Stockfish's best move."
+          },
+          "accepted": {
+            "type": "boolean",
+            "title": "Accepted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "uci",
+          "san",
+          "cp_loss",
+          "accepted"
+        ],
+        "title": "GuardAttempt"
+      },
+      "GuardInfo": {
+        "properties": {
+          "move": {
+            "type": "string",
+            "title": "Move",
+            "description": "The move played (UCI)."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "agent",
+              "stockfish"
+            ],
+            "title": "Source",
+            "description": "agent: one of its candidates passed. stockfish: all were rejected."
+          },
+          "best_uci": {
+            "type": "string",
+            "title": "Best Uci"
+          },
+          "best_san": {
+            "type": "string",
+            "title": "Best San"
+          },
+          "max_cp_loss": {
+            "type": "integer",
+            "title": "Max Cp Loss",
+            "description": "A candidate losing more than this is rejected."
+          },
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/GuardAttempt"
+            },
+            "type": "array",
+            "title": "Attempts",
+            "description": "The agent's candidates, in order tried."
+          },
+          "ms": {
+            "type": "number",
+            "title": "Ms",
+            "description": "Time the guard took, engine searches included."
+          }
+        },
+        "type": "object",
+        "required": [
+          "move",
+          "source",
+          "best_uci",
+          "best_san",
+          "max_cp_loss",
+          "attempts",
+          "ms"
+        ],
+        "title": "GuardInfo"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1512,6 +1596,17 @@
             ],
             "title": "Tier",
             "description": "Hybrid agent only: book, repertoire or policy answered."
+          },
+          "guard": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GuardInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Agent moves only: set when the engine guard vetted the move (by default after a user mistake or blunder)."
           },
           "fen": {
             "type": "string",

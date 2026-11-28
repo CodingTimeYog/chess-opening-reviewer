@@ -30,6 +30,7 @@ ERRORS = {
 
 def default_service() -> TrainerService:
     """The real thing: processed data, trained checkpoint, Stockfish, optional LLM."""
+    from chess_trainer.agents.guard import EngineGuard
     from chess_trainer.data.repertoire import load_tree
     from chess_trainer.engine import EvalCache, LiveAnalyser
     from chess_trainer.feedback.llm import rewriter_from_env
@@ -47,11 +48,14 @@ def default_service() -> TrainerService:
 
         network = PolicyAgent.from_checkpoint(checkpoint)
         load_or_build_index(retriever, network, index_path(None), checkpoint_signature(checkpoint))
+    analyser = LiveAnalyser(EvalCache())
+    guard = EngineGuard(analyser) if config.GUARD_TRIGGER != "never" else None
     return TrainerService(
         positions,
         games,
         tree,
-        analyser=LiveAnalyser(EvalCache()),
+        analyser=analyser,
+        guard=guard,
         network=network,
         network_name=name,
         retriever=retriever,

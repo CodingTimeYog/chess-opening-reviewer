@@ -140,6 +140,21 @@ class LiveAnalyser:
         self.cache.put_live(fen, self.depth, best, score, best=True)
         return best, score
 
+    def score(self, board: chess.Board, move: chess.Move) -> Score:
+        """Score of one move, mover's point of view, from either cache or one restricted
+        search. Used by the engine guard to judge the agent's candidate moves."""
+        fen, uci = board.epd(), move.uci()
+        if self.use_full_cache:
+            full = self.cache.get(fen, self.depth)
+            if full and uci in full:
+                return full[uci]
+        live = self.cache.get_live(fen, self.depth)
+        if uci in live:
+            return live[uci][0]
+        _, score = self._search(board, move)
+        self.cache.put_live(fen, self.depth, uci, score, best=False)
+        return score
+
     def analyse(self, board: chess.Board, move: chess.Move) -> MoveAnalysis:
         fen, uci = board.epd(), move.uci()
         if self.use_full_cache:

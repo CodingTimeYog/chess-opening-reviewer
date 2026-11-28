@@ -84,6 +84,25 @@ class Hit(BaseModel):
     result: str
 
 
+class GuardAttempt(BaseModel):
+    uci: str
+    san: str
+    cp_loss: int = Field(description="Centipawns lost against Stockfish's best move.")
+    accepted: bool
+
+
+class GuardInfo(BaseModel):
+    move: str = Field(description="The move played (UCI).")
+    source: Literal["agent", "stockfish"] = Field(
+        description="agent: one of its candidates passed. stockfish: all were rejected."
+    )
+    best_uci: str
+    best_san: str
+    max_cp_loss: int = Field(description="A candidate losing more than this is rejected.")
+    attempts: list[GuardAttempt] = Field(description="The agent's candidates, in order tried.")
+    ms: float = Field(description="Time the guard took, engine searches included.")
+
+
 class MoveRecord(BaseModel):
     ply: int = Field(description="Half-moves played before this move; 0 is White's first.")
     side: Color
@@ -93,6 +112,11 @@ class MoveRecord(BaseModel):
     agent: str | None = None
     tier: str | None = Field(
         None, description="Hybrid agent only: book, repertoire or policy answered."
+    )
+    guard: GuardInfo | None = Field(
+        None,
+        description="Agent moves only: set when the engine guard vetted the move (by default "
+        "after a user mistake or blunder).",
     )
     fen: str = Field(description="Position after the move.")
     feedback: Feedback | None = Field(None, description="Null for setup moves.")

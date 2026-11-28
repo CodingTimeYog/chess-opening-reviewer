@@ -65,6 +65,7 @@ class TrainerService:
         network_name: str = "resnet_main",
         retriever: Retriever | None = None,
         rewriter=None,
+        guard=None,
         max_ply: int = config.MAX_PLY,
         seed: int = config.SEED,
     ) -> None:
@@ -81,6 +82,7 @@ class TrainerService:
         self.default_agent = "hybrid" if network is not None else "book"
         self.retriever = retriever or Retriever(positions, splits=None)  # every game
         self.analyser = analyser
+        self.guard = guard  # EngineGuard, or None to play the agents' moves unchecked
         self.llm = rewriter is not None
         self.builder = FeedbackBuilder(self.book, tree, self.retriever, analyser, rewriter)
         self._games: dict[str, Game] = {}
@@ -196,6 +198,7 @@ class TrainerService:
         agent: str | None = None,
         tier: str | None = None,
         analyse: bool = False,
+        guard: dict | None = None,
     ) -> tuple[dict, list[dict]]:
         board = game.board
         record = {
@@ -206,6 +209,7 @@ class TrainerService:
             "by": by,
             "agent": agent,
             "tier": tier,
+            "guard": guard,
             "feedback": None,
             "similar_games": [],
         }
@@ -231,16 +235,30 @@ class TrainerService:
             game.status = "game_over"
         return record, events
 
-    def _agent_turn(self, game: Game) -> tuple[dict, list[dict]] | None:
-        """Play the agent's move if the game is active and it is an agent's turn."""
+    def _agent_turn(
+        self, game: Game, user_classification: str | None = None
+    ) -> tuple[dict, list[dict]] | None:
+        """Play the agent's move if the game is active and it is an agent's turn. After a
+        user move bad enough to trip the engine guard, Stockfish vets the agent's choice."""
         name = game.agents[_side(game.board.turn)]
         if game.status != "active" or name is None:
             return None
         agent = self.agents[name]
         tier = agent.source(game.board) if hasattr(agent, "source") else None
-        move = agent.choose(game.board, temperature=game.temperature)
+        guard = None
+        if self.guard is not None and self.guard.should_check(user_classification):
+            decision = self.guard.choose(agent, game.board, temperature=game.temperature)
+            move, guard = decision.move, decision.to_dict()
+        else:
+            move = agent.choose(game.board, temperature=game.temperature)
         return self._record(
-            game, move, by="agent", agent=name, tier=tier, analyse=game.analyse_agent_moves
+            game,
+            move,
+            by="agent",
+            agent=name,
+            tier=tier,
+            analyse=game.analyse_agent_moves,
+            guard=guard,
         )
 
     def _require_active(self, game: Game) -> None:
@@ -265,7 +283,7 @@ class TrainerService:
             if move not in game.board.legal_moves:
                 raise ApiError(400, "illegal_move", f"{uci} is not legal here", legal_moves=legal)
             record, events = self._record(game, move, by="user", analyse=True)
-            reply = self._agent_turn(game)
+            reply = self._agent_turn(game, record["feedback"]["facts"].get("classification"))
             return {
                 "move": record,
                 "agent_reply": reply[0] if reply else None,
