@@ -54,3 +54,11 @@ export function endReason(reason: unknown): string {
     return "Both sides left the book and the repertoire, so the opening phase is over.";
   return "The opening phase is over.";
 }
+
+/** When move feedback is shown. Front-end only: the backend grades every move either way. */
+export type FeedbackMode = "live" | "end";
+
+export const FEEDBACK_MODES: { value: FeedbackMode; name: string; about: string }[] = [
+  { value: "live", name: "Live coaching", about: "See why each move was good or bad as you play." },
+  { value: "end", name: "Review at the end", about: "Just the board while you play. The full review comes after." },
+];

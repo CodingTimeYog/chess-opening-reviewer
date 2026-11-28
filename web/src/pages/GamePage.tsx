@@ -4,20 +4,22 @@ import { Chessboard } from "react-chessboard";
 import type { Piece, PromotionPieceOption, Square } from "react-chessboard/dist/chessboard/types";
 import { api, ApiError } from "../api/client";
 import type { Color, GameState, NewGameRequest } from "../api/types";
+import GameReview from "../components/GameReview";
 import MoveList from "../components/MoveList";
 import MovePanel from "../components/MovePanel";
 import Scorecard from "../components/Scorecard";
 import { applyUci, isPromotion, legalTargets } from "../lib/game";
-import { agentName, endReason } from "../lib/labels";
+import { agentName, endReason, type FeedbackMode } from "../lib/labels";
 
 interface Props {
   initial: GameState;
   request: NewGameRequest;
+  feedbackMode: FeedbackMode;
   onMenu: () => void;
   onNewGame: () => void;
 }
 
-export default function GamePage({ initial, request, onMenu, onNewGame }: Props) {
+export default function GamePage({ initial, request, feedbackMode, onMenu, onNewGame }: Props) {
   const [game, setGame] = useState(initial);
   const [viewPly, setViewPly] = useState<number | null>(null); // null: the live position
   const [pending, setPending] = useState<{ fen: string; uci: string } | null>(null);
@@ -26,11 +28,15 @@ export default function GamePage({ initial, request, onMenu, onNewGame }: Props)
   const [promo, setPromo] = useState<{ from: string; to: string } | null>(null);
   const userColor: Color = game.user_color ?? "white";
   const [orientation, setOrientation] = useState<Color>(userColor);
+  const [reviewEarly, setReviewEarly] = useState(false); // user stopped before the opening ended
 
   const agentId = game.agents[userColor === "white" ? "black" : "white"] ?? request.agent ?? "agent";
   const live = viewPly === null;
   const busy = pending !== null;
-  const canMove = live && !busy && game.status === "active" && game.turn === userColor;
+  const ended = game.status !== "active";
+  const reviewing = ended || reviewEarly;
+  const showLive = feedbackMode === "live";
+  const canMove = live && !busy && !reviewing && game.turn === userColor;
 
   const lastMove = game.moves[game.moves.length - 1];
   const viewMove = live ? lastMove : game.moves.find((m) => m.ply === viewPly);
@@ -105,6 +111,7 @@ export default function GamePage({ initial, request, onMenu, onNewGame }: Props)
     }
     setViewPly(null);
     setSelected(null);
+    setReviewEarly(false);
   };
 
   const plies = game.moves.map((m) => m.ply);
@@ -162,7 +169,15 @@ export default function GamePage({ initial, request, onMenu, onNewGame }: Props)
     return reply ? [lastUser, reply] : [lastUser];
   }, [live, viewMove, game.moves, lastMove]);
 
-  const status = statusText(game, userColor, busy, agentName(agentId));
+  const selectPly = (p: number) => {
+    setViewPly(p === lastMove?.ply ? null : p);
+    setSelected(null);
+  };
+
+  const status =
+    reviewEarly && !ended
+      ? "Paused for review. Press Back to the game to keep playing."
+      : statusText(game, userColor, busy, agentName(agentId));
   const opening = request.opening_id === "ruy_lopez" ? "Ruy Lopez" : request.opening_id === "taimanov" ? "Sicilian Taimanov" : request.opening_id;
 
   return (
@@ -221,17 +236,46 @@ export default function GamePage({ initial, request, onMenu, onNewGame }: Props)
       </section>
 
       <aside className="game__side">
-        <MoveList moves={game.moves} selectedPly={viewPly} onSelect={(p) => (setViewPly(p === lastMove?.ply ? null : p), setSelected(null))} />
-
-        <div className="game__panels">
-          {focus.map((m) => (
-            <MovePanel key={m.ply} move={m} events={game.events} />
-          ))}
-        </div>
-
-        <Scorecard moves={game.moves} userColor={userColor} agent={agentId} />
+        {reviewing ? (
+          <GameReview
+            game={game}
+            userColor={userColor}
+            agentId={agentId}
+            selectedPly={viewPly ?? lastMove?.ply ?? 0}
+            onSelect={selectPly}
+          />
+        ) : (
+          <>
+            <MoveList moves={game.moves} selectedPly={viewPly} onSelect={selectPly} showGrades={showLive} />
+            {showLive ? (
+              <>
+                <div className="game__panels">
+                  {focus.map((m) => (
+                    <MovePanel key={m.ply} move={m} events={game.events} />
+                  ))}
+                </div>
+                <Scorecard moves={game.moves} userColor={userColor} agent={agentId} />
+              </>
+            ) : (
+              <p className="held">
+                Feedback is held back until the game is over. Play your moves; the full review opens when
+                the opening phase ends, or when you press Finish and review.
+              </p>
+            )}
+          </>
+        )}
 
         <div className="game__end">
+          {!ended &&
+            (reviewEarly ? (
+              <button className="btn" onClick={() => (setReviewEarly(false), setViewPly(null))} disabled={busy}>
+                Back to the game
+              </button>
+            ) : (
+              <button className="btn" onClick={() => setReviewEarly(true)} disabled={busy || game.moves.every((m) => m.by === "setup")}>
+                Finish and review
+              </button>
+            ))}
           <button className="btn" onClick={rematch} disabled={busy}>
             Play again
           </button>

@@ -37,12 +37,40 @@ export interface Citation {
   move_san: string | null;
 }
 
+export interface MasterMove extends SanMove {
+  games: number;
+  share: number; // percent
+}
+
+/** How often masters reached the position and what they played there. */
+export interface MasterFacts {
+  in_book: boolean;
+  games: number;
+  top: MasterMove[];
+  played_games: number;
+}
+
+export interface RepertoireMove extends SanMove {
+  comment: string;
+}
+
+/** What the prep files say about the position and the move played. */
+export interface RepertoireFacts {
+  covered: boolean;
+  moves: RepertoireMove[];
+  played_in_repertoire: boolean;
+  played_note: { nags: string[]; comment: string } | null;
+}
+
 export interface Facts {
   classification?: Classification | null;
   cp_loss?: number | null;
   best?: SanMove | null;
-  eval_best_cp?: number | null;
-  eval_played_cp?: number | null;
+  eval_best_cp?: number | null; // mover's point of view
+  eval_played_cp?: number | null; // mover's point of view
+  played?: SanMove;
+  master?: MasterFacts;
+  repertoire?: RepertoireFacts;
   reason?: string;
   [key: string]: unknown;
 }
@@ -97,6 +125,13 @@ export interface MoveResponse {
   agent_reply: MoveRecord | null;
   events: GameEvent[];
   state: GameState;
+}
+
+export interface PositionAnalysis {
+  fen: string;
+  best: SanMove;
+  eval_cp: number; // side to move's point of view
+  [key: string]: unknown;
 }
 
 export interface NewGameRequest {

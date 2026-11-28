@@ -28,15 +28,39 @@ def record(board, move, by, agent=None):
     san = board.san(move); ply = board.ply()
     fb = None
     if by != "setup":
-        cls = random.choice(["good", "good", "inaccuracy", "mistake", "blunder"])
-        loss = {"good": 0, "inaccuracy": 60, "mistake": 140, "blunder": 320}[cls]
-        fb = {"text": f"{san} is {'a good move' if cls == 'good' else 'a ' + cls}. Masters most often played Ba4 (2270 of 2398 games, 95%).",
+        cls = random.choice(["good", "good", "good", "inaccuracy", "mistake", "blunder"])
+        loss = {"good": random.choice([0, 0, 20]), "inaccuracy": 60, "mistake": 140, "blunder": 320}[cls]
+        others = [m for m in board.legal_moves if m != move]
+        alt = random.choice(others) if others else move
+        best_mv = move if loss == 0 else alt
+        best = {"uci": best_mv.uci(), "san": board.san(best_mv)}
+        played = {"uci": move.uci(), "san": san}
+        in_book = ply < 14 and random.random() < 0.8
+        top_mv = move if random.random() < 0.5 else alt
+        games = random.randint(40, 2400)
+        top_games = int(games * random.uniform(0.4, 0.9))
+        master = {"in_book": in_book, "games": games if in_book else 0,
+                  "top": [{"uci": top_mv.uci(), "san": board.san(top_mv), "games": top_games,
+                           "share": round(100 * top_games / games, 1)},
+                          {"uci": alt.uci() if top_mv == move else move.uci(),
+                           "san": board.san(alt) if top_mv == move else san,
+                           "games": games - top_games, "share": round(100 * (games - top_games) / games, 1)}] if in_book else [],
+                  "played_games": (top_games if top_mv == move else games - top_games) if in_book else 0}
+        covered = ply < 16
+        in_rep = covered and random.random() < 0.6
+        rep_mv = move if in_rep else alt
+        repertoire = {"covered": covered,
+                      "moves": [{"uci": rep_mv.uci(), "san": board.san(rep_mv),
+                                 "comment": "Keeps the tension and prepares d4." if random.random() < 0.4 else ""}] if covered else [],
+                      "played_in_repertoire": in_rep, "played_note": None}
+        fb = {"text": f"{san} is {'a good move' if cls == 'good' else 'a ' + cls}. (mock template text)",
               "llm_text": None,
-              "facts": {"classification": cls, "cp_loss": loss, "best": {"uci": "b5a4", "san": "Ba4"},
-                        "eval_best_cp": 40, "eval_played_cp": 40 - loss},
+              "facts": {"classification": cls, "cp_loss": loss, "best": best, "played": played,
+                        "eval_best_cp": 40, "eval_played_cp": 40 - loss,
+                        "master": master, "repertoire": repertoire},
               "citations": [{"game_id": "e03", "white": "Caruana, Fabiano", "black": "Carlsen, Magnus",
                              "white_elo": 2819, "black_elo": 2875, "year": 2019, "event": "Croatia GCT",
-                             "result": "1/2-1/2", "move_uci": "b5a4", "move_san": "Ba4"}]}
+                             "result": "1/2-1/2", "move_uci": "b5a4", "move_san": "Ba4"}] if in_book else []}
     board.push(move)
     return {"ply": ply, "side": side, "uci": move.uci(), "san": san, "by": by, "agent": agent,
             "tier": random.choice(["book", "repertoire", "policy"]) if by == "agent" else None,
@@ -85,6 +109,13 @@ class H(BaseHTTPRequestHandler):
         if self.path == "/health": return self._send(200, {"status": "ok"})
         if self.path == "/openings": return self._send(200, OPENINGS)
         if self.path == "/agents": return self._send(200, {"agents": ["book", "hybrid", "resnet_main"], "default": "hybrid", "llm": False})
+        if self.path.startswith("/positions/analyze"):
+            from urllib.parse import parse_qs, urlparse
+            b = chess.Board(parse_qs(urlparse(self.path).query)["fen"][0])
+            m = next(iter(b.legal_moves))
+            return self._send(200, {"fen": b.fen(), "best": {"uci": m.uci(), "san": b.san(m)},
+                                    "eval_cp": random.randint(-250, 250), "book": {"in_book": False, "games": 0, "moves": []},
+                                    "policy": None, "repertoire": []})
         self._send(404, {"detail": {"error": "not_found", "message": "nope"}})
     def do_POST(self):
         n = int(self.headers.get("Content-Length") or 0)
@@ -99,6 +130,7 @@ class H(BaseHTTPRequestHandler):
             if m not in b.legal_moves:
                 return self._send(400, {"detail": {"error": "illegal_move", "message": f"{req['uci']} is not legal here", "legal_moves": []}})
             mv = record(b, m, "user"); g["moves"].append(mv)
+            if b.ply() == 10: g["events"].append({"type": "left_repertoire", "ply": mv["ply"], "severity": "info", "side": mv["side"], "feedback": {"text": "Left the repertoire.", "facts": {}, "citations": []}})
             if b.ply() == 10: g["events"].append({"type": "castled", "ply": mv["ply"], "severity": "info", "side": mv["side"], "feedback": {"text": "White castled kingside.", "facts": {}, "citations": []}})
             rep = agent_move(g)
             if rep: g["moves"].append(rep)

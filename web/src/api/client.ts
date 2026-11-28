@@ -4,6 +4,7 @@ import type {
   MoveResponse,
   NewGameRequest,
   Opening,
+  PositionAnalysis,
 } from "./types";
 
 const STORAGE_KEY = "chess-opening-reviewer.api-url";
@@ -84,4 +85,6 @@ export const api = {
       body: JSON.stringify({ uci }),
     }),
   reset: (id: string) => request<GameState>(`/games/${id}/reset`, { method: "POST" }),
+  analyze: (fen: string) =>
+    request<PositionAnalysis>(`/positions/analyze?fen=${encodeURIComponent(fen)}`),
 };

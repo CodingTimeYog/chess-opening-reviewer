@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../api/client";
 import type { AgentsInfo, Color, GameState, NewGameRequest, Opening } from "../api/types";
-import { agentAbout, agentName } from "../lib/labels";
+import { agentAbout, agentName, FEEDBACK_MODES, type FeedbackMode } from "../lib/labels";
 
 interface Props {
   onBack: () => void;
-  onStarted: (game: GameState, request: NewGameRequest) => void;
+  onStarted: (game: GameState, request: NewGameRequest, feedbackMode: FeedbackMode) => void;
 }
 
 const VARIETY = [
@@ -25,6 +25,7 @@ export default function PlaySetup({ onBack, onStarted }: Props) {
   const [temperature, setTemperature] = useState(1);
   const [start, setStart] = useState<"root" | "initial">("root");
   const [gradeAgent, setGradeAgent] = useState(true);
+  const [feedbackMode, setFeedbackMode] = useState<FeedbackMode>("live");
 
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
@@ -65,7 +66,7 @@ export default function PlaySetup({ onBack, onStarted }: Props) {
     setStarting(true);
     setStartError(null);
     try {
-      onStarted(await api.newGame(request), request);
+      onStarted(await api.newGame(request), request, feedbackMode);
     } catch (e) {
       setStartError((e as ApiError).message);
       setStarting(false);
@@ -97,6 +98,23 @@ export default function PlaySetup({ onBack, onStarted }: Props) {
             <span className="side__opening">
               {openingFor(c)?.name ?? (c === "white" ? "Ruy Lopez" : "Sicilian Taimanov")}
             </span>
+          </label>
+        ))}
+      </fieldset>
+
+      <fieldset className="fbmodes" disabled={!openings}>
+        <legend>Feedback</legend>
+        {FEEDBACK_MODES.map((m) => (
+          <label key={m.value} className="fbmode">
+            <input
+              type="radio"
+              name="feedback"
+              value={m.value}
+              checked={feedbackMode === m.value}
+              onChange={() => setFeedbackMode(m.value)}
+            />
+            <span className="fbmode__name">{m.name}</span>
+            <span className="fbmode__about">{m.about}</span>
           </label>
         ))}
       </fieldset>

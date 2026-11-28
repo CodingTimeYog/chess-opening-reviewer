@@ -9,9 +9,11 @@ interface Props {
   moves: MoveRecord[];
   selectedPly: number | null;
   onSelect: (ply: number) => void;
+  /** False hides the engine grades and agent tiers, for games with feedback held back. */
+  showGrades?: boolean;
 }
 
-export default function MoveList({ moves, selectedPly, onSelect }: Props) {
+export default function MoveList({ moves, selectedPly, onSelect, showGrades = true }: Props) {
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     end.current?.scrollIntoView({ block: "nearest" });
@@ -22,8 +24,8 @@ export default function MoveList({ moves, selectedPly, onSelect }: Props) {
       {moveRows(moves).map((row) => (
         <div className="movelist__row" role="listitem" key={row.number}>
           <span className="movelist__num">{row.number}.</span>
-          <Cell move={row.white} selectedPly={selectedPly} onSelect={onSelect} />
-          <Cell move={row.black} selectedPly={selectedPly} onSelect={onSelect} />
+          <Cell move={row.white} selectedPly={selectedPly} onSelect={onSelect} showGrades={showGrades} />
+          <Cell move={row.black} selectedPly={selectedPly} onSelect={onSelect} showGrades={showGrades} />
         </div>
       ))}
       <div ref={end} />
@@ -35,17 +37,20 @@ function Cell({
   move,
   selectedPly,
   onSelect,
+  showGrades,
 }: {
   move?: MoveRecord;
   selectedPly: number | null;
   onSelect: (ply: number) => void;
+  showGrades: boolean;
 }) {
   if (!move) return <span className="movelist__cell" />;
-  const cls = move.feedback?.facts.classification;
+  const cls = showGrades ? move.feedback?.facts.classification : null;
+  const tier = showGrades ? move.tier : null;
   const title = [
     move.by === "setup" ? "Starting line" : move.by === "user" ? "Your move" : "Agent move",
     cls ? CLASS_LABEL[cls] : null,
-    move.tier ? TIER_LABEL[move.tier] : null,
+    tier ? TIER_LABEL[tier] : null,
   ]
     .filter(Boolean)
     .join(", ");
@@ -61,7 +66,7 @@ function Cell({
     >
       <span className="san">{move.san}</span>
       {cls && cls !== "good" && <span className={`nag nag--${cls}`}>{NAG[cls]}</span>}
-      {move.tier && <span className={`tier tier--${move.tier}`}>{TIER_LABEL[move.tier]}</span>}
+      {tier && <span className={`tier tier--${tier}`}>{TIER_LABEL[tier]}</span>}
     </button>
   );
 }
