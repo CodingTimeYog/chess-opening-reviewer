@@ -127,6 +127,17 @@ export interface MoveResponse {
   state: GameState;
 }
 
+export interface MasterGame {
+  game_id: string;
+  white: string;
+  black: string;
+  year: number | null;
+  event: string | null;
+  result: string;
+  pgn: string;
+  [key: string]: unknown;
+}
+
 export interface PositionAnalysis {
   fen: string;
   best: SanMove;

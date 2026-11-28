@@ -1,4 +1,5 @@
 import type { GameEvent, MoveRecord } from "../api/types";
+import LichessLink from "./LichessLink";
 import { hasStructuredFacts, moveReasons, prepNotes, TOPIC_LABEL } from "../lib/feedback";
 import { formatPawns } from "../lib/game";
 import { agentName, CLASS_LABEL, EVENT_LABEL, TIER_ABOUT } from "../lib/labels";
@@ -119,6 +120,7 @@ export default function MovePanel({ move, events }: Props) {
                   {[c.event, c.year].filter(Boolean).join(" ")}, {c.result}
                   {c.move_san ? `, continued ${c.move_san}` : ""}
                 </span>
+                <LichessLink gameId={c.game_id} ply={move.ply} />
               </li>
             ))}
           </ul>

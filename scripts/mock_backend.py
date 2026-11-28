@@ -110,6 +110,13 @@ class H(BaseHTTPRequestHandler):
         if self.path == "/health": return self._send(200, {"status": "ok"})
         if self.path == "/openings": return self._send(200, OPENINGS)
         if self.path == "/agents": return self._send(200, {"agents": ["book", "hybrid", "resnet_main"], "default": "hybrid", "llm": False})
+        if self.path.startswith("/master-games/"):
+            pgn = ('[Event "Croatia GCT"]\n[Site "Zagreb"]\n[Date "2019.07.03"]\n[White "Caruana, Fabiano"]\n'
+                   '[Black "Carlsen, Magnus"]\n[Result "1/2-1/2"]\n[WhiteElo "2819"]\n[BlackElo "2875"]\n\n'
+                   '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O 1/2-1/2')
+            return self._send(200, {"game_id": self.path.rsplit("/", 1)[-1], "opening": "ruy_lopez", "eco": "C84",
+                                    "white": "Caruana, Fabiano", "black": "Carlsen, Magnus", "white_elo": 2819,
+                                    "black_elo": 2875, "year": 2019, "event": "Croatia GCT", "result": "1/2-1/2", "pgn": pgn})
         if self.path.startswith("/positions/analyze"):
             from urllib.parse import parse_qs, urlparse
             b = chess.Board(parse_qs(urlparse(self.path).query)["fen"][0])

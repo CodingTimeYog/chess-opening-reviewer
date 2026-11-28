@@ -890,6 +890,34 @@ button.movelist__cell:hover {
 .cites ul {
   margin-top: 0.45rem;
 }
+.cites li {
+  gap: 0.1rem;
+}
+.lichess {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.6rem;
+}
+.lichess__btn {
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--accent);
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.lichess__btn:disabled {
+  color: var(--muted);
+  cursor: progress;
+}
+.lichess__err {
+  font-size: 0.85rem;
+  color: var(--blunder);
+}
 .event p {
   margin-top: 0.15rem;
 }

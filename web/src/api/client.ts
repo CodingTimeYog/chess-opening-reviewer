@@ -3,6 +3,7 @@ import type {
   GameState,
   MoveResponse,
   NewGameRequest,
+  MasterGame,
   Opening,
   PositionAnalysis,
 } from "./types";
@@ -86,6 +87,7 @@ export const api = {
     }),
   reset: (id: string) => request<GameState>(`/games/${id}/reset`, { method: "POST" }),
   undo: (id: string) => request<GameState>(`/games/${id}/undo`, { method: "POST" }),
+  masterGame: (gameId: string) => request<MasterGame>(`/master-games/${encodeURIComponent(gameId)}`),
   analyze: (fen: string) =>
     request<PositionAnalysis>(`/positions/analyze?fen=${encodeURIComponent(fen)}`),
 };
