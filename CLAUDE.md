@@ -189,6 +189,7 @@ Sessions are in memory. CORS allows the local React dev server (ports 5173 and 3
 | POST | `/games/{id}/moves` | user move `{uci}` returns `{move, agent_reply, events[], state}`; an illegal move is a 400 listing the legal moves |
 | POST | `/games/{id}/agent-move?plies=` | watch mode: advance agent vs agent |
 | POST | `/games/{id}/reset` | restart with the same settings |
+| POST | `/games/{id}/undo` | play mode: take back the user's last move and the agent's reply |
 | GET | `/games/{id}` | full state: moves with feedback, events, legal moves |
 | GET | `/games/{id}/review` | per-move cp loss plus feedback, and a summary |
 | GET | `/positions/retrieve?fen=&k=&opening=` | exact-match and similar master games |

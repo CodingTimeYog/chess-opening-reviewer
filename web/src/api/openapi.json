@@ -395,6 +395,65 @@
         }
       }
     },
+    "/games/{game_id}/undo": {
+      "post": {
+        "tags": [
+          "games"
+        ],
+        "summary": "Undo Move",
+        "description": "Take back the user's last move and the agent's reply, so the user can try again.\n409 when the user has no move to take back, or in watch mode.",
+        "operationId": "undo_move_games__game_id__undo_post",
+        "parameters": [
+          {
+            "name": "game_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Game Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request; `detail` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IllegalMove"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown id."
+          },
+          "409": {
+            "description": "Not allowed in the game's current state."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/games/{game_id}/review": {
       "get": {
         "tags": [

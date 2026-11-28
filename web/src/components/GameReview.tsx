@@ -1,5 +1,5 @@
 import { Chess } from "chess.js";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "../api/client";
 import type { Classification, Color, GameState, MoveRecord } from "../api/types";
 import { formatPawns, moveRows } from "../lib/game";
@@ -23,6 +23,8 @@ interface Props {
   agentId: string;
   selectedPly: number;
   onSelect: (ply: number) => void;
+  /** Buttons shown at the bottom of the first column. */
+  actions?: ReactNode;
 }
 
 type FinalEval =
@@ -38,7 +40,7 @@ const MOMENT_LABEL: Record<Moment["kind"], string> = {
 };
 
 /** The end-of-game screen: how it went, Stockfish's final word, then every move to click through. */
-export default function GameReview({ game, userColor, agentId, selectedPly, onSelect }: Props) {
+export default function GameReview({ game, userColor, agentId, selectedPly, onSelect, actions }: Props) {
   const finalEval = useFinalEval(game, userColor);
   const grade = gameGrade(game.moves, userColor);
   const moments = keyMoments(game.moves, game.events, userColor);
@@ -60,7 +62,8 @@ export default function GameReview({ game, userColor, agentId, selectedPly, onSe
   const colLabel = (c: Color) => (c === userColor ? "You" : agentName(agentId));
 
   return (
-    <section className="review" aria-label="Game review">
+    <>
+    <section className="game__col review" aria-label="Game summary">
       <header className={`review__grade tone--${grade.tone}`}>
         <span className="review__kicker">Game review</span>
         <h2>{grade.label}</h2>
@@ -93,7 +96,10 @@ export default function GameReview({ game, userColor, agentId, selectedPly, onSe
       )}
 
       <FinalEvaluation value={finalEval} userColor={userColor} />
+      {actions}
+    </section>
 
+    <section className="game__col review" aria-label="Moves and feedback">
       <div className="review__block">
         <h3>Moves</h3>
         <p className="muted small">Select a move to see it on the board and why it was good or bad.</p>
@@ -123,6 +129,7 @@ export default function GameReview({ game, userColor, agentId, selectedPly, onSe
         {selected && <MovePanel move={selected} events={game.events} />}
       </div>
     </section>
+    </>
   );
 }
 

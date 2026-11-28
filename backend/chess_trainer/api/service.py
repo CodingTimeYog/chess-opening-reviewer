@@ -4,6 +4,7 @@ Sessions live in memory (no persistence in v1). One lock serialises every call, 
 the engine process, the SQLite cache and the network are shared.
 """
 
+import copy
 import threading
 import uuid
 from dataclasses import dataclass, field
@@ -52,6 +53,7 @@ class Game:
     events: list[dict] = field(default_factory=list)
     status: str = "active"
     triggers: TriggerEngine | None = None
+    history: list[dict] = field(default_factory=list)  # snapshots before each user move
 
 
 class TrainerService:
@@ -282,6 +284,7 @@ class TrainerService:
                 ) from None
             if move not in game.board.legal_moves:
                 raise ApiError(400, "illegal_move", f"{uci} is not legal here", legal_moves=legal)
+            game.history.append(self._snapshot(game))
             record, events = self._record(game, move, by="user", analyse=True)
             reply = self._agent_turn(game, record["feedback"]["facts"].get("classification"))
             return {
@@ -290,6 +293,34 @@ class TrainerService:
                 "events": events + (reply[1] if reply else []),
                 "state": self.state(game_id),
             }
+
+    @staticmethod
+    def _snapshot(game: Game) -> dict:
+        # Move records and events are never mutated once made, so shallow list copies do.
+        return {
+            "board": game.board.copy(),
+            "moves": list(game.moves),
+            "events": list(game.events),
+            "status": game.status,
+            "triggers": copy.deepcopy(game.triggers),
+        }
+
+    def undo(self, game_id: str) -> dict:
+        """Take back the user's last move and the agent's reply to it. Works after the
+        opening has ended too, so the last move can be replayed."""
+        with self.lock:
+            game = self._game(game_id)
+            if game.mode != "play":
+                raise ApiError(409, "not_play_mode", "only play-mode games can take moves back")
+            if not game.history:
+                raise ApiError(409, "nothing_to_undo", "you have not made a move to take back")
+            snap = game.history.pop()
+            game.board = snap["board"]
+            game.moves = snap["moves"]
+            game.events = snap["events"]
+            game.status = snap["status"]
+            game.triggers = snap["triggers"]
+            return self.state(game_id)
 
     def agent_move(self, game_id: str, plies: int = 1) -> dict:
         with self.lock:

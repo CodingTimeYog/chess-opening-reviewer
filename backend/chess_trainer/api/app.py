@@ -150,6 +150,14 @@ def create_app(service: TrainerService | None = None) -> FastAPI:
         """Restart the session with the same settings and id."""
         return svc().reset(game_id)
 
+    @app.post(
+        "/games/{game_id}/undo", response_model=models.GameState, responses=ERRORS, tags=["games"]
+    )
+    def undo_move(game_id: str):
+        """Take back the user's last move and the agent's reply, so the user can try again.
+        409 when the user has no move to take back, or in watch mode."""
+        return svc().undo(game_id)
+
     @app.get(
         "/games/{game_id}/review", response_model=models.Review, responses=ERRORS, tags=["games"]
     )

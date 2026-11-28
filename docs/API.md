@@ -38,7 +38,8 @@ uv run uvicorn chess_trainer.api.app:create_app --factory --port 8000
 | 400 | `invalid_fen` | bad `fen` query parameter |
 | 404 | `unknown_game`, `unknown_master_game` | unknown id |
 | 409 | `game_not_active` | the opening is over or the game ended; reset to play again |
-| 409 | `not_your_turn`, `not_watch_mode` | wrong endpoint for the game's mode or turn |
+| 409 | `not_your_turn`, `not_watch_mode`, `not_play_mode` | wrong endpoint for the game's mode or turn |
+| 409 | `nothing_to_undo` | the user has no move to take back |
 
 ## Endpoints
 
@@ -52,6 +53,7 @@ uv run uvicorn chess_trainer.api.app:create_app --factory --port 8000
 | POST | `/games/{game_id}/moves` | play the user's move |
 | POST | `/games/{game_id}/agent-move?plies=1` | watch mode: advance the agents |
 | POST | `/games/{game_id}/reset` | restart with the same settings and id |
+| POST | `/games/{game_id}/undo` | play mode: take back the user's last move and the agent's reply; returns the state |
 | GET | `/games/{game_id}/review` | per-move review and summary |
 | GET | `/positions/retrieve?fen=&k=5&opening=` | master games for a position |
 | GET | `/positions/analyze?fen=` | engine, book, network and repertoire views |
@@ -262,6 +264,14 @@ Watch mode only. Plays up to `plies` half-moves (1 to 80) and stops early if the
 ```json
 {"moves": [ "MoveRecord, ..." ], "events": [ "Event, ..." ], "state": { "GameState" }}
 ```
+
+### POST /games/{game_id}/undo
+
+Play mode only. Takes back the user's last move and the agent's reply to it, so it is the
+user's turn again in the position before that move. Moves, events, status and the trigger
+engine are all restored, so first-time events such as `left_repertoire` can fire again.
+Works after the opening has ended, which reopens the game. Call it repeatedly to go further
+back. Returns the full `GameState`. `reset` clears the history.
 
 ### GET /games/{game_id}/review
 

@@ -114,6 +114,27 @@ export default function GamePage({ initial, request, feedbackMode, onMenu, onNew
     setReviewEarly(false);
   };
 
+  const canTakeBack = !busy && game.mode === "play" && game.moves.some((m) => m.by === "user");
+  const takeBack = async () => {
+    setError(null);
+    setSelected(null);
+    setPromo(null);
+    try {
+      setGame(await api.undo(game.game_id));
+      setViewPly(null);
+      setReviewEarly(false);
+    } catch (e) {
+      const err = e as ApiError;
+      setError(
+        err.code === "unknown_game"
+          ? "The backend restarted, so this game is gone. Start a new game."
+          : err.status === 404
+            ? "This backend has no takeback yet. Update the backend and restart it."
+            : err.message,
+      );
+    }
+  };
+
   const plies = game.moves.map((m) => m.ply);
   const step = useCallback(
     (delta: number) => {
@@ -174,6 +195,31 @@ export default function GamePage({ initial, request, feedbackMode, onMenu, onNew
     setSelected(null);
   };
 
+  const actions = (
+    <div className="game__end">
+      {!ended &&
+        (reviewEarly ? (
+          <button className="btn" onClick={() => (setReviewEarly(false), setViewPly(null))} disabled={busy}>
+            Back to the game
+          </button>
+        ) : (
+          <button
+            className="btn"
+            onClick={() => setReviewEarly(true)}
+            disabled={busy || game.moves.every((m) => m.by === "setup")}
+          >
+            Finish and review
+          </button>
+        ))}
+      <button className="btn" onClick={rematch} disabled={busy}>
+        Play again
+      </button>
+      <button className="btn btn--quiet" onClick={onNewGame} disabled={busy}>
+        Change settings
+      </button>
+    </div>
+  );
+
   const status =
     reviewEarly && !ended
       ? "Paused for review. Press Back to the game to keep playing."
@@ -222,6 +268,14 @@ export default function GamePage({ initial, request, feedbackMode, onMenu, onNew
                 Back to current position
               </button>
             )}
+            <button
+              className="btn btn--small"
+              onClick={takeBack}
+              disabled={!canTakeBack}
+              title="Take back your last move and the reply, then play something else"
+            >
+              ↶ Take back
+            </button>
             <button className="btn btn--small btn--quiet" onClick={() => step(-1)} aria-label="Previous move">‹</button>
             <button className="btn btn--small btn--quiet" onClick={() => step(1)} aria-label="Next move">›</button>
             <button
@@ -243,46 +297,35 @@ export default function GamePage({ initial, request, feedbackMode, onMenu, onNew
             agentId={agentId}
             selectedPly={viewPly ?? lastMove?.ply ?? 0}
             onSelect={selectPly}
+            actions={actions}
           />
         ) : (
           <>
-            <MoveList moves={game.moves} selectedPly={viewPly} onSelect={selectPly} showGrades={showLive} />
-            {showLive ? (
-              <>
-                <div className="game__panels">
-                  {focus.map((m) => (
-                    <MovePanel key={m.ply} move={m} events={game.events} />
-                  ))}
-                </div>
-                <Scorecard moves={game.moves} userColor={userColor} agent={agentId} />
-              </>
-            ) : (
-              <p className="held">
-                Feedback is held back until the game is over. Play your moves; the full review opens when
-                the opening phase ends, or when you press Finish and review.
-              </p>
-            )}
+            <section className="game__col" aria-label="Moves">
+              <MoveList moves={game.moves} selectedPly={viewPly} onSelect={selectPly} showGrades={showLive} />
+              {showLive && <Scorecard moves={game.moves} userColor={userColor} agent={agentId} />}
+              {actions}
+            </section>
+            <section className="game__col" aria-label="Feedback">
+              {showLive ? (
+                focus.length > 0 ? (
+                  <div className="game__panels">
+                    {focus.map((m) => (
+                      <MovePanel key={m.ply} move={m} events={game.events} />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="held">Feedback on your moves appears here as you play.</p>
+                )
+              ) : (
+                <p className="held">
+                  Feedback is held back until the game is over. Play your moves; the full review opens
+                  when the opening phase ends, or when you press Finish and review.
+                </p>
+              )}
+            </section>
           </>
         )}
-
-        <div className="game__end">
-          {!ended &&
-            (reviewEarly ? (
-              <button className="btn" onClick={() => (setReviewEarly(false), setViewPly(null))} disabled={busy}>
-                Back to the game
-              </button>
-            ) : (
-              <button className="btn" onClick={() => setReviewEarly(true)} disabled={busy || game.moves.every((m) => m.by === "setup")}>
-                Finish and review
-              </button>
-            ))}
-          <button className="btn" onClick={rematch} disabled={busy}>
-            Play again
-          </button>
-          <button className="btn btn--quiet" onClick={onNewGame} disabled={busy}>
-            Change settings
-          </button>
-        </div>
       </aside>
     </main>
   );

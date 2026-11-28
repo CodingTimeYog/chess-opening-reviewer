@@ -252,6 +252,41 @@ def test_reset_restarts_the_same_session(client):
     assert fresh["agents"] == game["agents"]
 
 
+def test_undo_takes_back_the_users_move_and_the_reply(client):
+    game = new_game(client)
+    url = f"/games/{game['game_id']}"
+    assert client.post(f"{url}/undo").status_code == 409  # nothing played yet
+    played = client.post(f"{url}/moves", json={"uci": "b5a6"}).json()["state"]
+    assert played["ply"] == game["ply"] + 2 and played["events"]
+    back = client.post(f"{url}/undo").json()
+    assert back["ply"] == game["ply"] and back["turn"] == "white"
+    assert back["moves"] == game["moves"] and back["events"] == game["events"]
+    assert "b5a4" in back["legal_moves"]
+    # the trigger engine was rewound too: leaving the repertoire fires again
+    again = client.post(f"{url}/moves", json={"uci": "b5a6"}).json()
+    assert [e["type"] for e in again["events"]] == [e["type"] for e in played["events"]]
+    # several steps back, then nothing left
+    client.post(f"{url}/moves", json={"uci": "e1g1"})
+    client.post(f"{url}/undo")
+    client.post(f"{url}/undo")
+    assert client.post(f"{url}/undo").status_code == 409
+    # reset forgets the history
+    client.post(f"{url}/moves", json={"uci": "b5a4"})
+    client.post(f"{url}/reset")
+    assert client.post(f"{url}/undo").status_code == 409
+
+
+def test_undo_reopens_a_finished_opening():
+    client = TestClient(create_app(make_service(max_ply=8)))
+    game = new_game(client)
+    url = f"/games/{game['game_id']}"
+    done = client.post(f"{url}/moves", json={"uci": "b5a4"}).json()["state"]
+    assert done["status"] == "opening_over"
+    back = client.post(f"{url}/undo").json()
+    assert back["status"] == "active" and back["legal_moves"]
+    assert not any(e["type"] == "opening_end" for e in back["events"])
+
+
 def test_opening_end_closes_the_game_and_review_summarises_it():
     client = TestClient(create_app(make_service(max_ply=10)))
     game = new_game(client)
@@ -354,6 +389,7 @@ def test_openapi_schema_documents_every_route(client):
     assert set(schema["paths"]) == {
         "/health", "/openings", "/agents", "/games", "/games/{game_id}",
         "/games/{game_id}/moves", "/games/{game_id}/agent-move", "/games/{game_id}/reset",
+        "/games/{game_id}/undo",
         "/games/{game_id}/review", "/positions/retrieve", "/positions/analyze",
         "/master-games/{game_id}",
     }  # fmt: skip

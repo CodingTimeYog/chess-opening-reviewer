@@ -85,6 +85,7 @@ export const api = {
       body: JSON.stringify({ uci }),
     }),
   reset: (id: string) => request<GameState>(`/games/${id}/reset`, { method: "POST" }),
+  undo: (id: string) => request<GameState>(`/games/${id}/undo`, { method: "POST" }),
   analyze: (fen: string) =>
     request<PositionAnalysis>(`/positions/analyze?fen=${encodeURIComponent(fen)}`),
 };

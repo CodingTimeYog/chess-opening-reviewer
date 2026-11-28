@@ -89,7 +89,8 @@ def new_game(req, gid=None):
     for san in o["root_moves"]:
         moves.append(record(b, b.parse_san(san), "setup"))
     g = {"id": gid or uuid.uuid4().hex[:12], "opening": o["id"], "color": req.get("user_color") or o["user_color"],
-         "agent": req.get("agent") or "hybrid", "board": b, "moves": moves, "events": [], "req": req}
+         "agent": req.get("agent") or "hybrid", "board": b, "moves": moves, "events": [], "req": req,
+         "history": []}
     if (g["color"] == "white") != b.turn:
         g["moves"].append(agent_move(g))
     GAMES[g["id"]] = g
@@ -125,10 +126,16 @@ class H(BaseHTTPRequestHandler):
         g = GAMES.get(parts[1]) if len(parts) > 2 else None
         if not g: return self._send(404, {"detail": {"error": "unknown_game", "message": "Unknown game"}})
         if parts[2] == "reset": return self._send(200, state(new_game(g["req"], g["id"])))
+        if parts[2] == "undo":
+            if not g["history"]:
+                return self._send(409, {"detail": {"error": "nothing_to_undo", "message": "No move to take back"}})
+            g["board"], g["moves"], g["events"] = g["history"].pop()
+            return self._send(200, state(g))
         if parts[2] == "moves":
             b = g["board"]; m = chess.Move.from_uci(req["uci"])
             if m not in b.legal_moves:
                 return self._send(400, {"detail": {"error": "illegal_move", "message": f"{req['uci']} is not legal here", "legal_moves": []}})
+            g["history"].append((b.copy(), list(g["moves"]), list(g["events"])))
             mv = record(b, m, "user"); g["moves"].append(mv)
             if b.ply() == 10: g["events"].append({"type": "left_repertoire", "ply": mv["ply"], "severity": "info", "side": mv["side"], "feedback": {"text": "Left the repertoire.", "facts": {}, "citations": []}})
             if b.ply() == 10: g["events"].append({"type": "castled", "ply": mv["ply"], "severity": "info", "side": mv["side"], "feedback": {"text": "White castled kingside.", "facts": {}, "citations": []}})
