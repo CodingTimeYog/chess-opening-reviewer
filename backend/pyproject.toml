@@ -6,6 +6,7 @@ requires-python = ">=3.13"
 dependencies = [
     "chess>=1.11",
     "fastapi>=0.165.0",
+    "matplotlib>=3.11.2",
     "pandas>=2.2",
     "pyarrow>=18",
     "torch>=2.15.0",
